@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lexicon Labyrinth — Every door is a word</title>
+<style>
+  :root {
+    --ink: #14132b;
+    --panel: #1e1c3d;
+    --panel2: #262450;
+    --gold: #ffb347;
+    --door: #d4a017;
+    --stone: #8a8fa3;
+    --teal: #2dd4bf;
+    --text: #f2ead8;
+    --muted: #b9b3d6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--ink); }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: var(--text);
+    min-height: 100vh;
+    background: radial-gradient(ellipse at 50% 0%, #2a2658 0%, var(--ink) 65%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  header { text-align: center; padding: 10px 12px 0; }
+  h1 {
+    margin: 0;
+    font-size: 34px;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-shadow: 0 0 22px rgba(255, 179, 71, .55);
+  }
+  .tagline { margin: 2px 0 0; color: var(--muted); font-style: italic; font-size: 15px; }
+  #hud {
+    display: flex; gap: 18px; align-items: center; justify-content: center;
+    margin: 10px 0 4px; flex-wrap: wrap;
+  }
+  .hud-box {
+    background: var(--panel); border: 1px solid #3a3670; border-radius: 10px;
+    padding: 4px 14px; text-align: center; min-width: 92px;
+  }
+  .hud-box .label { font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  .hud-box .value { font-size: 26px; font-weight: bold; color: var(--text); line-height: 1.1; }
+  #movesBox .value { font-size: 40px; color: var(--gold); }
+  #movesBox .value.low { color: #ff6b5e; }
+  #banner {
+    margin: 6px 0; padding: 7px 16px; border-radius: 8px; min-height: 36px;
+    background: var(--panel); border: 1px solid #3a3670;
+    font-size: 16px; text-align: center; max-width: 960px;
+  }
+  #banner.good { border-color: var(--teal); color: #bff5ec; }
+  #banner.bad { border-color: #ff6b5e; color: #ffc9c4; }
+  #banner.info { border-color: var(--gold); color: #ffe1b0; }
+  #main { display: flex; gap: 16px; align-items: flex-start; padding: 4px 12px 12px; }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 9), var(--cell, 46px));
+    grid-auto-rows: var(--cell, 46px);
+    gap: 2px;
+    background: #0c0b1e;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid #3a3670;
+    box-shadow: 0 0 40px rgba(0, 0, 0, .6), inset 0 0 60px rgba(255, 179, 71, .05);
+  }
+  .cell {
+    background: #232145; border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--cell, 46px) * 0.44); font-weight: bold; color: var(--text);
+    cursor: pointer; position: relative; user-select: none;
+  }
+  .cell.wall { background: #0c0b1e; cursor: default; }
+  .cell.letter {
+    background: #3d2f10; color: var(--gold);
+    box-shadow: 0 0 12px rgba(255, 179, 71, .45);
+    font-size: calc(var(--cell, 46px) * 0.52);
+  }
+  .cell.door {
+    background: #4a3405; border: 2px solid var(--door);
+    flex-direction: column; line-height: 1; cursor: pointer;
+  }
+  .cell.door .door-key { font-size: calc(var(--cell, 46px) * 0.52); color: var(--gold); }
+  .cell.door .door-min { font-size: 10px; color: #ffe1b0; }
+  .cell.door.facing {
+    box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(255, 179, 71, .8);
+    background: #6b4a08;
+  }
+  .cell.door.open { background: #1d3a2f; border-color: var(--teal); opacity: .55; }
+  .cell.door.open .door-key, .cell.door.open .door-min { color: var(--teal); }
+  .cell.exit {
+    background: #0f3d38; border: 2px solid var(--teal);
+    box-shadow: 0 0 16px rgba(45, 212, 191, .6);
+  }
+  .cell.exit .exit-label { font-size: 10px; letter-spacing: 1px; color: var(--teal); }
+  .cell.player { background: #4a3a12; }
+  .token { font-size: calc(var(--cell, 46px) * 0.6); filter: drop-shadow(0 0 8px rgba(255, 179, 71, .9)); }
+  #side { width: 250px; display: flex; flex-direction: column; gap: 10px; }
+  .panel {
+    background: var(--panel); border: 1px solid #3a3670; border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .panel h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  #satchel { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; }
+  .satchel-tile {
+    width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+    background: #3d2f10; color: var(--gold); font-size: 22px; font-weight: bold;
+    border-radius: 6px; border: 1px solid var(--door);
+    box-shadow: 0 0 8px rgba(255, 179, 71, .35);
+  }
+  .satchel-empty { color: var(--muted); font-size: 13px; font-style: italic; }
+  #doorPanel { border-color: var(--door); background: #2b2108; }
+  #doorPanel .door-line { font-size: 17px; }
+  #doorPanel .door-key-big { font-size: 30px; color: var(--gold); font-weight: bold; }
+  #wordBar {
+    font-size: 26px; font-weight: bold; letter-spacing: 6px; text-align: center;
+    min-height: 40px; color: var(--text); border-bottom: 2px solid var(--gold);
+  }
+  #wordBar.typing { color: var(--gold); }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  button {
+    font-family: inherit; font-size: 16px; font-weight: bold; cursor: pointer;
+    background: var(--gold); color: #241a02; border: none; border-radius: 8px;
+    padding: 10px 16px;
+  }
+  button:hover { background: #ffc46b; box-shadow: 0 0 14px rgba(255, 179, 71, .6); }
+  button.ghost { background: var(--panel2); color: var(--text); border: 1px solid #3a3670; }
+  button.ghost:hover { background: #322e63; box-shadow: none; }
+  #overlay {
+    position: fixed; inset: 0; background: rgba(10, 9, 26, .88);
+    display: flex; align-items: center; justify-content: center; z-index: 10;
+  }
+  .screen {
+    background: var(--panel); border: 1px solid var(--door); border-radius: 14px;
+    padding: 26px 34px; max-width: 620px; text-align: center;
+    box-shadow: 0 0 60px rgba(255, 179, 71, .25);
+  }
+  .screen h2 { color: var(--gold); font-size: 30px; margin: 0 0 4px; letter-spacing: 3px; }
+  .screen .sub { color: var(--muted); font-style: italic; margin: 0 0 14px; }
+  .rules { text-align: left; font-size: 17px; line-height: 1.55; margin: 0 0 14px; padding-left: 22px; }
+  .rules li { margin-bottom: 6px; }
+  .controls { font-size: 15px; color: var(--muted); margin: 0 0 18px; line-height: 1.6; }
+  .controls b { color: var(--text); }
+  .big-score { font-size: 52px; color: var(--gold); font-weight: bold; margin: 6px 0; }
+  .rank { font-size: 24px; color: var(--teal); margin: 4px 0 10px; }
+  .words-used { font-size: 15px; color: var(--muted); margin: 8px 0 16px; word-spacing: 4px; }
+  .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+  .hidden { display: none !important; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 0 12px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏮 LEXICON LABYRINTH</h1>
+  <p class="tagline">Every door is a word.</p>
+</header>
+
+<div id="hud">
+  <div class="hud-box"><div class="label" id="floorName">Floor 1 · The Entry Halls</div><div class="value" id="score">0</div></div>
+  <div class="hud-box" id="movesBox"><div class="label">Moves left</div><div class="value" id="moves">40</div></div>
+  <div class="hud-box"><div class="label">Doors opened</div><div class="value" id="doors">0 / 2 doors</div></div>
+</div>
+
+<div id="banner">Wander the maze. Collect letters. Open doors with words.</div>
+
+<div id="main">
+  <div id="board" aria-label="maze"></div>
+  <div id="side">
+    <div class="panel">
+      <h2>🎒 Satchel — your letters</h2>
+      <div id="satchel"></div>
+    </div>
+    <div class="panel hidden" id="doorPanel">
+      <h2>🚪 Door ahead</h2>
+      <div class="door-line">Key letter <span class="door-key-big" id="doorKey">A</span> · <span id="doorReq">4+ letters</span></div>
+      <p class="hint">Spell a real word with that letter, using satchel letters.</p>
+    </div>
+    <div class="panel">
+      <h2>✍️ Your word — ENTER tries it</h2>
+      <div id="wordBar">— type letters to spell —</div>
+      <p class="hint">Type letters from your satchel. Backspace erases. ENTER tries the word on the facing door. Longer than required earns +6 moves. Next to a door, letter keys spell instead of moving — arrows always move.</p>
+      <div class="row"><button id="tryBtn" type="button">Try the word ⏎</button></div>
+    </div>
+    <div class="panel">
+      <h2>🎮 Controls</h2>
+      <p class="hint" style="margin:0">Arrows / WASD or click a next-door cell to move · Type letters to spell · ENTER tries the word · R restarts the floor.</p>
+      <div class="row"><button id="restartBtn" class="ghost" type="button">Restart floor (R)</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="screen" id="startScreen">
+    <h2>🏮 LEXICON LABYRINTH</h2>
+    <p class="sub">Every door is a word.</p>
+    <ol class="rules">
+      <li>Wander the maze and collect letters.</li>
+      <li>A door opens only for a real word using its key letter.</li>
+      <li>Longer words earn more moves. Reach the exit before your moves run out.</li>
+      <li>3 floors. Deeper floors, trickier doors.</li>
+    </ol>
+    <p class="controls"><b>Arrows / WASD</b> or click to move · <b>Type letters</b> to spell · <b>ENTER</b> tries the word · <b>R</b> restarts</p>
+    <button id="enterBtn" type="button">ENTER THE MAZE →</button>
+  </div>
+  <div class="screen hidden" id="clearScreen">
+    <h2 id="clearTitle">Floor clear!</h2>
+    <p class="sub" id="clearScore">Floor bonus +0 · Total score 0</p>
+    <p>The next floor is darker, and its doors are pickier.</p>
+    <button id="nextBtn" type="button">Descend ↓</button>
+  </div>
+  <div class="screen hidden" id="overScreen">
+    <h2>The lantern dims…</h2>
+    <p class="sub">Out of moves — the maze keeps its secrets this time.</p>
+    <p id="overScore">Score 0</p>
+    <div class="row">
+      <button id="retryBtn" type="button">Retry this floor</button>
+      <button id="overRestartBtn" class="ghost" type="button">Restart game</button>
+    </div>
+  </div>
+  <div class="screen hidden" id="finalScreen">
+    <h2>🏆 You escaped the Labyrinth!</h2>
+    <div class="big-score" id="finalScore">0</div>
+    <div class="rank" id="finalRank">Wanderer</div>
+    <p>Words that opened doors:</p>
+    <p class="words-used" id="finalWords">—</p>
+    <button id="againBtn" type="button">Play again ↻</button>
+  </div>
+</div>
+
+<footer>Lexicon Labyrinth — a word game. No network, no setup: serve this folder and open index.html.</footer>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
